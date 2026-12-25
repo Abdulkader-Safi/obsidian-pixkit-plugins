@@ -27,6 +27,27 @@ test('inflateSync reads what node deflated', () => {
 	assert.deepEqual(Buffer.from(out), sample);
 });
 
+test('inflateSync enforces maxOutputLength the way node does', () => {
+	const max = sample.length;
+	// Level 0 is stored blocks, which take a different path through fflate.
+	for (const level of [0, 9]) {
+		const packed = zlib.deflateSync(sample, { level });
+		assert.deepEqual(
+			Buffer.from(inflateSync(packed, { maxOutputLength: max })),
+			sample,
+			'exactly at the limit is fine',
+		);
+		assert.deepEqual(
+			Buffer.from(inflateSync(packed, { maxOutputLength: max + 65536 })),
+			sample,
+			'slack is not returned as data',
+		);
+		for (const impl of [inflateSync, zlib.inflateSync]) {
+			assert.throws(() => impl(packed, { maxOutputLength: max - 1 }), RangeError);
+		}
+	}
+});
+
 test('round-trips through the shim alone', () => {
 	assert.deepEqual(Buffer.from(inflateSync(deflateSync(sample))), sample);
 });

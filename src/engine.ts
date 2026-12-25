@@ -264,22 +264,15 @@ export class ImageService {
 		this.previewImage = maxLongEdge(preview, PREVIEW_LONG_EDGE);
 
 		// Crop rectangles are in source pixels, so the reported size has to be the
-		// full-size one: `probe` reads the header and allocates nothing. It reports
-		// STORED dimensions though, while `decode` bakes EXIF orientation into the
-		// pixels, so an upright-shot photo would otherwise report its sides
-		// swapped. Which way the decoder turned it is measured off the preview it
-		// actually produced rather than re-read from the tag, since only the
-		// decoder knows what it did.
-		const header = probe(this.bytes);
-		const swap =
-			header.width !== header.height &&
-			preview.width > preview.height !== header.width > header.height;
+		// full-size one: `probe` reads the header and allocates nothing. Since
+		// safi-image 0.2.0 it applies EXIF orientation, so it agrees with `decode`.
+		const { width, height } = probe(this.bytes);
 
 		this.sourceInfo = {
 			path,
 			name: displayName,
-			width: swap ? header.height : header.width,
-			height: swap ? header.width : header.height,
+			width,
+			height,
 			format: sniff(this.bytes) ?? 'png',
 		};
 		return this.sourceInfo;

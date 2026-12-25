@@ -45,6 +45,6 @@
 	},
 	"dependencies": {
 		"fflate": "^0.8.3",
-		"safi-image": "^0.1.0"
+		"safi-image": "^0.2.0"
 	}
 }

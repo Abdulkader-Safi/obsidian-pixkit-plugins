@@ -15,8 +15,29 @@ import { unzlibSync, zlibSync } from 'fflate';
 
 type Level = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
-export function inflateSync(data: Uint8Array): Uint8Array {
-	return unzlibSync(data);
+/**
+ * `maxOutputLength` is how safi-image stops a tiny PNG inflating to gigabytes,
+ * so it has to be honoured here: node throws past the limit, and so does this.
+ *
+ * fflate never grows a buffer it was given and drops writes past its end, so one
+ * spare byte is enough to tell "exactly at the limit" from "over it".
+ *
+ * ponytail: memory is bounded, time is not, since fflate still walks the whole
+ * stream before returning. Switch to its streaming Unzlib if that ever matters.
+ */
+export function inflateSync(
+	data: Uint8Array,
+	opts?: { maxOutputLength?: number },
+): Uint8Array {
+	const max = opts?.maxOutputLength;
+	if (max === undefined) {
+		return unzlibSync(data);
+	}
+	const out = unzlibSync(data, { out: new Uint8Array(max + 1) });
+	if (out.length > max) {
+		throw new RangeError(`Inflated data is larger than ${max} bytes`);
+	}
+	return out;
 }
 
 export function deflateSync(

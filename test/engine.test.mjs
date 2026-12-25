@@ -2,7 +2,7 @@
  * The edit pipeline, driven through the same engine calls the editor makes.
  *
  * These are dimension checks rather than pixel checks on purpose: the library
- * has its own 567 tests for whether a resample is correct. What is worth
+ * has its own 600 tests for whether a resample is correct. What is worth
  * pinning here is the wiring this plugin owns — that EditorState reaches
  * safi-image as the stages it names, and that the sizes the editor reports
  * describe the bytes it would really write.
@@ -67,7 +67,7 @@ function noisy(w, h) {
 /**
  * Wraps a JPEG in an APP1 segment declaring `orientation`, the way a phone
  * does. Built by hand because safi-image writes no EXIF, and this is the one
- * input where the header's dimensions and the decoded pixels' disagree.
+ * input where the stored dimensions and the upright ones disagree.
  */
 function withExifOrientation(jpeg, orientation) {
 	const tiff = [
@@ -172,16 +172,15 @@ test('loadFromBytes reports the source as the editor sees it', async () => {
 });
 
 test('an EXIF-rotated JPEG reports the size its pixels actually have', async () => {
-	// The regression this guards: `probe` reads stored dimensions while `decode`
-	// bakes in the orientation, so a photo shot upright would report its sides
-	// swapped — and every crop rectangle, drawn in the reported space, would
-	// land somewhere else in the image.
+	// The regression this guards: a photo shot upright reporting its sides
+	// swapped, so every crop rectangle, drawn in the reported space, lands
+	// somewhere else in the image.
 	const jpeg = await encode(noisy(400, 200), 'jpeg', { quality: 90 });
 	const rotated = withExifOrientation(jpeg, 6); // 6 = rotate 90 CW
 
-	// The premise. If safi-image ever stops applying orientation, this fails
-	// first and says why, rather than the assertion below looking arbitrary.
-	assert.deepEqual(probe(rotated), { width: 400, height: 200 }, 'header is unrotated');
+	// The premise. The engine trusts `probe` to agree with `decode`, which
+	// safi-image does from 0.2.0. If that changes, this fails first and says why.
+	assert.deepEqual(probe(rotated), { width: 200, height: 400 }, 'probe applies the orientation');
 	const decoded = await decode(rotated);
 	assert.deepEqual(
 		{ w: decoded.width, h: decoded.height },
